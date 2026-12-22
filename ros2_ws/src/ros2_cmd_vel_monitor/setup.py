@@ -24,6 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+         'cmd_vel_monitor = ros2_cmd_vel_monitor.cmd_vel_monitor:main',
         ],
     },
 )
