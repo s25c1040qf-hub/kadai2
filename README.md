@@ -1,186 +1,121 @@
-#~~cmd_vel_monitor
+# ros2_cmd_vel_monitor
 
-##~~要
+ROS 2 の速度指令 `/cmd_vel` を監視し、現在の指令状態を `/cmd_vel_activity` に通知する Python パッケージです。
 
-ros~~cmd_vel_monitorは、ROS 2の速度~~を監視するパ~~ージです。
+このパッケージは**速度指令**を判定するものであり、ロボットが実際に動いているかどうかは測定しません。また、ロボットを自動停止させる機能はありません。
 
-`/cmd_vel`トピ~~からロボットの~~指令を受信し、
-指令の状態~~定して`/cmd_vel_activity`トピックに~~します。
+## 動作環境
 
-移~~令の~~や、速度指令が~~れたことを確認できます。
-
-このパ~~ージは速度指令を監~~るものであり、
-ロボ~~が実際に移動しているかを~~するものではありません。
-
-##~~作環境
-
--~~buntu 24.04
-- ROS ~~Jazzy
+- Ubuntu 24.04
+- ROS 2 Jazzy
 - Python 3
+- `colcon`
 
 ## 機能
 
-受~~た速度指令から、以下の4~~状態~~定します。
+`/cmd_vel` で受信した並進速度と角速度から、以下の状態を判定します。
 
-| 状態 | 説明 |
-|~~-|---|
-| MOVING |~~動指令がある |
-| IDLE | 停止指令~~る |
-| STALE | 速度指令が一定時間~~ていない |
-| INVALID | 速度~~に不正な数値が含ま~~いる |
+| 状態 | 意味 |
+| --- | --- |
+| `MOVING` | 並進速度または角速度の大きさが `0.01` を超えている |
+| `IDLE` | 有効な速度指令を受信し、並進速度と角速度の大きさがともに `0.01` 以下である |
+| `STALE` | 指令がまだ届いていないか、最後の受信から 1 秒を超えた |
+| `INVALID` | 速度指令に `NaN` または無限大が含まれている |
 
-速度指令を~~以上受信~~かった場合は、
-STALEと判定します。
+判定結果は約 0.2 秒ごとに配信されます。`MOVING` と `IDLE` の判定は受信した**指令値**について行います。
 
-また、~~速度または角速度の~~さが0.01を超えた場合~~MOVINGと判定します。
+## トピック
 
-判~~果は0.2秒間隔で配信されます。
+| 方向 | トピック名 | メッセージ型 | 内容 |
+| --- | --- | --- | --- |
+| Subscribe | `/cmd_vel` | `geometry_msgs/msg/Twist` | 並進速度・角速度の指令を受信 |
+| Publish | `/cmd_vel_activity` | `std_msgs/msg/String` | 判定状態を配信 |
 
-## 使用~~トピック
+## インストール
 
-###~~ubscriber
+ROS 2 Jazzy と `colcon` を使用できる環境で、以下を実行します。
 
-- トピック名: `/cmd~~el`
-- メッセージ型: `geometry_msgs/msg~~wist`
-
-ロ~~トの並進速度と角速度の~~を受信します。
-
-### Publisher
-
--~~ピック名: `/cmd_vel_activity`
-- メッ~~ジ型: `std_msgs/msg/String`
-
-判~~た状態を文字列として配~~ます。
-
-## インストール方法
-
-ROS 2 Jazzy~~ンストールされた~~で実行してください。
-
-リポジトリ~~ローンします。
-
-```bash
-$~~it clone https://github.com/s25c1~~0qf-h~~/kadai2.git
+```console
+$ git clone https://github.com/s25c1040qf-hub/kadai2.git
+$ cd kadai2/ros2_ws
+$ source /opt/ros/jazzy/setup.bash
+$ colcon build --packages-select ros2_cmd_vel_monitor
+$ source install/setup.bash
 ```
 
-ディ~~トリに移動します。
+## 起動
 
-```bash
-$~~d kadai2/ros2_ws
+ビルド後、同じターミナルでノードを起動します。
+
+```console
+$ ros2 run ros2_cmd_vel_monitor cmd_vel_monitor
 ```
 
-ROS 2~~境を読み込みます。
-
-```~~sh
-$ source /opt/ros~~azzy/setup.bash
-```
-
-パッケージをビル~~ます。
-
-```bash
-$ colcon build --pac~~ges-select ros~~~md_vel_monitor
-```
-
-ビルド~~パッケージを読み込みます。
-
-```bash
-$ source install/setup.bash~~``
-
-##~~行方法
-
-以下のコマンドでノード~~動します。
-
-```bash
-$~~os2 run ros2_cmd_vel_monitor cmd_~~l_monitor
-```
-
-正常に起動すると、以下のような~~が表示されます。
+速度指令がまだ届いていない場合、例えば次のようなログが表示されます。
 
 ```text
 CmdVel Monitor started
-State: STALE~~``
-
-終了するときは`Ctrl + C`~~してください。
-
-## 使用~~
-### 1. 判定結果を確認~~
-
-別のターミナルを~~、ROS 2の環境を読み込みます。
-
-```bash
-$ source /opt/ros/j~~zy/setup.bash
+State: STALE
 ```
 
-次~~マンドを実行します。
+停止するには `Ctrl + C` を押してください。
 
-```bash
-$ ros2 topic echo /cmd_vel_activity~~``
+## 動作確認
 
-### 2. 移動指令を送信する
+**実機に接続されていないテスト用の ROS 2 環境**で次の操作を行ってください。速度指令を送ると、接続中のロボットが動作する可能性があります。
 
-さらに別~~ーミナルで以下を実行します。
+### 1. 状態を表示する
 
-```bash~~ source /opt/ros/jaz~~/setup.bash
+ノードは起動したまま、別のターミナルを開きます。
+
+```console
+$ source /opt/ros/jazzy/setup.bash
+$ ros2 topic echo /cmd_vel_activity
 ```
 
-```bash
-$ ros2 t~~ic~~ub --once /cmd_vel geometry_msgs/~~g/Twist "{linear: {x: 0.5}, angul~~: {~~~0.0}}"
-```
-
-速度~~が受~~れると、以下の状態が配~~れます。
+受信前は、以下のように表示されます。
 
 ```text
-data: MOVING
-``~~
-その後、速度指令が途~~ると以下の状態になります。
-
-```text
-data~~STALE
+data: STALE
+---
 ```
 
-### 3.~~止指令を送信する
+### 2. 移動指令を送る
 
-以下を~~します。
+さらに別のターミナルを開き、次を実行します。
 
-```bash
-$ ros2 topic pub~~-once /cmd_vel geometry_msgs/msg/~~ist "{linear~~{x: 0.0}, angular: {~~ 0.0}}"
+```console
+$ source /opt/ros/jazzy/setup.bash
+$ ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.5}, angular: {z: 0.0}}"
 ```
 
-停止指~~受信すると、~~の状態が配信されます。
+この指令が受信されると `MOVING`、送信が止まり 1 秒を超えると `STALE` になります。`MOVING` は短時間しか表示されないので、状態表示用ターミナルを確認してください。
 
-```~~xt
-data: IDLE
+### 3. 停止指令を送る
+
+```console
+$ ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.0}}"
 ```
 
-これ~~通信確認は、実際~~ボットを接~~ていない
-テスト用のROS 2環境~~行してください。
+受信直後は `IDLE`、指令が途絶えると `STALE` になります。
 
 ## テスト
 
-パッケージのテストは以下のコ~~ドで実行できます。
+リポジトリの `ros2_ws` ディレクトリで実行します。
 
-```bash
-$~~d kadai2/ros2_ws~~``
-
-```bash
-$ colcon test --packa~~s-select~~os2_cmd_vel_monitor
+```console
+$ source /opt/ros/jazzy/setup.bash
+$ colcon build --packages-select ros2_cmd_vel_monitor
+$ colcon test --packages-select ros2_cmd_vel_monitor
+$ colcon test-result --all --verbose
 ```
 
-テスト~~は~~のコマンドで確認できます。
+テストの結果を確認し、必要に応じて修正してください。GitHub Actions の実行結果もリポジトリの **Actions** タブで確認できます。
 
-```bash
-$ colcon test-result --all --verbos~~```
+## ライセンス
 
-## 注意事項
+MIT License。全文は [LICENSE](LICENSE) を参照してください。
 
-- このパッケ~~は速度指令を監視~~ためのものです。
-- ロ~~トの実~~移動~~は検出でき~~ん。
-- 異常を~~しても、ロボットを~~停止する機能はありません。
-
-## ライ~~ス
-
-このパッケージはMIT License~~開します。
-
-詳細~~LICENSE](LICENSE)を参照してください~~
 ## 著作権
 
 Copyright (c) 2026 Kanki Kuruma （来馬寛生）
