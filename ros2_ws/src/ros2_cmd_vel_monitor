@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kuruma Kanki （来馬寛生）
+
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import Twist
+from std_msgs.msg import String
+
+
+class CmdVelMonitor(Node):
+
+    def __init__(self):
+        super().__init__('cmd_vel_monitor')
+
+        # 監視するトピック
+        self.subscription = self.create_subscription(
+            Twist,
+            '/cmd_vel',
+            self.cmd_vel_callback,
+            10
+        )
+
+        # 判定結果を送信するトピック
+        self.publisher = self.create_publisher(
+            String,
+            '/cmd_vel_activity',
+            10
+        )
+
+        # 最後に速度指令を受信した時刻
+        self.last_received_time = None
+
+        # 現在の状態
+        self.current_state = 'STALE'
+
+        # 前回の状態
+        self.previous_state = None
+
+        # タイムアウト時間
+        self.timeout = 1.0
+
+        # 速度の判定基準
+        self.threshold = 0.01
+
+        # 0.2秒ごとに確認する
+        self.timer = self.create_timer(
+            0.2,
+            self.timer_callback
+        )
+
+        self.get_logger().info(
+            'CmdVel Monitor started'
+        )
+
+    def cmd_vel_callback(self, msg):
+
+        # 受信時刻を保存
+        self.last_received_time = self.get_clock().now()
+
+        # 速度データを取得
+        velocities = [
+            msg.linear.x,
+            msg.linear.y,
+            msg.linear.z,
+            msg.angular.x,
+            msg.angular.y,
+            msg.angular.z
+        ]
+
+        # 不正な値を確認
+        if not all(math.isfinite(v) for v in velocities):
+            self.current_state = 'INVALID'
+            return
+
+        # 並進速度を計算
+        linear_speed = math.sqrt(
+            msg.linear.x ** 2 +
+            msg.linear.y ** 2 +
+            msg.linear.z ** 2
+        )
+
+        # 角速度を計算
+        angular_speed = math.sqrt(
+            msg.angular.x ** 2 +
+            msg.angular.y ** 2 +
+            msg.angular.z ** 2
+        )
+
+        # 動作状態を判定
+        if (
+            linear_speed > self.threshold
+            or angular_speed > self.threshold
+        ):
+            self.current_state = 'MOVING'
+
+        else:
+            self.current_state = 'IDLE'
+
+    def timer_callback(self):
+
+        now = self.get_clock().now()
+
+        if self.last_received_time is None:
+
+            state = 'STALE'
+
+        else:
+
+            elapsed = (
+                now - self.last_received_time
+            ).nanoseconds / 1e9
+
+            if elapsed > self.timeout:
+                state = 'STALE'
+
+            else:
+                state = self.current_state
+
+        # 判定結果を送信
+        msg = String()
+        msg.data = state
+
+        self.publisher.publish(msg)
+
+        # 状態が変化した場合に表示
+        if state != self.previous_state:
+
+            self.get_logger().info(
+                f'Robot state: {state}'
+            )
+
+            self.previous_state = state
+
+
+def main(args=None):
+
+    rclpy.init(args=args)
+
+    node = None
+
+    try:
+        node = CmdVelMonitor()
+        rclpy.spin(node)
+
+    except KeyboardInterrupt:
+        pass
+
+    finally:
+        if node is not None:
+            node.destroy_node()
+
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
