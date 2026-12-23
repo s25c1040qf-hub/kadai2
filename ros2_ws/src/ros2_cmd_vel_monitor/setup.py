@@ -4,7 +4,7 @@ package_name = 'ros2_cmd_vel_monitor'
 
 setup(
     name=package_name,
-    version='0.0.0',
+    version='0.1.0',
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -13,9 +13,9 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='kanki',
+    maintainer='Kanki Kuruma',
     maintainer_email='s25c1040qf@chibatech.ac.jp',
-    description='TODO: Package description',
+    description='ROS 2 node that monitors /cmd_vel Twist commands and publishes the command state on /cmd_vel_activity.',
     license='MIT',
     extras_require={
         'test': [

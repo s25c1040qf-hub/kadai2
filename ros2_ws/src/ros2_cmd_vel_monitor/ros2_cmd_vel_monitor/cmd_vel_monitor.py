@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kanki Kuruma （来馬寛生）
+"""速度指令を監視し、その状態を/cmd_vel_activityに配信するノード."""
 
 import math
 
@@ -10,8 +11,10 @@ from std_msgs.msg import String
 
 
 class CmdVelMonitor(Node):
+    """速度指令の状態を判定して配信するノード."""
 
     def __init__(self):
+        """購読・配信・定期判定タイマーを初期化する."""
         super().__init__('cmd_vel_monitor')
 
         # 速度指令を受信
@@ -47,7 +50,7 @@ class CmdVelMonitor(Node):
         )
 
     def cmd_vel_callback(self, msg):
-
+        """受信したTwistから現在の状態を判定する."""
         self.last_time = self.get_clock().now()
 
         velocities = [
@@ -81,7 +84,7 @@ class CmdVelMonitor(Node):
             self.state = 'IDLE'
 
     def timer_callback(self):
-
+        """一定周期で状態を判定し、変化時のみログを出して配信する."""
         now = self.get_clock().now()
 
         if self.last_time is None:
@@ -111,7 +114,7 @@ class CmdVelMonitor(Node):
 
 
 def main(args=None):
-
+    """ノードを起動してスピンする."""
     rclpy.init(args=args)
 
     node = CmdVelMonitor()
